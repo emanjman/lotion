@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>notion-pm — layouts v2 (Plan, Sprint, Notes, Sprint planning)</title>
+<style>
+  :root{--bg:#0f1115;--term:#161922;--fg:#d6d9e0;--dim:#7a8194;--line:#3a4052;--focus:#7aa2f7;--sel:#283457;--ok:#9ece6a;--warn:#e0af68;--bad:#f7768e;--acc:#bb9af7}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif;padding:20px}
+  h1{font-size:18px;margin:0 0 4px} .sub{color:var(--dim);margin-bottom:14px;max-width:1000px}
+  .tabs,.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  button{background:#1d212d;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit}
+  button.on{background:var(--sel);border-color:var(--focus);color:#fff}
+  label{color:var(--dim)} input[type=range]{width:220px}
+  .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+  .scroll{overflow-x:auto;padding-bottom:8px}
+  .wrap{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--term);border:1px solid var(--line);border-radius:8px;padding:8px;position:relative}
+  .head{display:flex;justify-content:space-between;padding:0 4px 6px;white-space:pre}
+  .head .r{color:var(--dim)} .head .r b{color:var(--focus)}
+  .term{display:grid;gap:4px;height:calc(26 * 1.4em);position:relative}
+  .pane{border:1px solid var(--line);border-radius:6px;position:relative;padding:10px 6px 4px;overflow:hidden;min-width:0}
+  .pane.col{display:flex;flex-direction:column}
+  .pane.focus{border-color:var(--focus)}
+  .pane .t{position:absolute;top:-1px;left:10px;transform:translateY(-55%);background:var(--term);padding:0 6px;color:var(--dim);font-size:12px;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+  .pane.focus .t{color:var(--focus)}
+  .irow{display:grid;gap:0 1ch;padding:0 4px;border-radius:3px;white-space:nowrap}
+  .irow>span{overflow:hidden;text-overflow:ellipsis}
+  .sel{background:#232838}.pane.focus .sel{background:var(--sel);color:#fff}
+  .grp{color:var(--dim);padding:2px 4px 0;white-space:nowrap;border-radius:3px;display:flex;gap:1ch}
+  .grp.sel{color:var(--fg)} .grp .sp{flex:1}
+  .two{padding:1px 4px 3px;border-radius:3px;white-space:nowrap}
+  .blue{color:var(--focus)} .pink{color:#d17aa0}
+  .dim{color:var(--dim)} .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)} .acc{color:var(--acc)} .fg{color:var(--fg)}
+  .desc{color:var(--dim);border-bottom:1px dashed var(--line);margin:0 0 4px;padding:0 4px 4px;white-space:normal}
+  .props{padding:0 4px}.hr{border-top:1px solid var(--line);margin:4px 4px}
+  .mut{color:#5d6478}
+  .fld{display:inline-block;border:1px solid #4b5675;border-radius:4px;padding:0 6px;margin:2px 6px 2px 0;color:#e8ebf3}
+  .fld.cur{background:var(--focus);border-color:var(--focus);color:#0f1115}
+  .fld.cur *{color:#0f1115!important}
+  .md{padding:0 4px;white-space:pre-wrap}
+  .bodyscroll{flex:1;min-height:0;overflow-y:auto}
+  .picker{position:absolute;left:50%;top:14%;transform:translateX(-50%);width:min(52ch,90%);background:#1b1f2c;border:1px solid var(--focus);border-radius:8px;padding:10px 12px;z-index:9;box-shadow:0 8px 30px #000a}
+  .picker .row{padding:0 4px;border-radius:3px}
+  .term.dimbg>.pane{opacity:.3}
+  .modal{position:absolute;left:12%;right:12%;top:5%;bottom:5%;z-index:5;background:#1b1f2c;border-radius:8px;box-shadow:0 10px 40px #000c}
+  .modal .pane{height:100%;border-color:var(--focus)}
+  .help{color:var(--dim);padding:6px 4px 0;white-space:pre-wrap;min-height:2.2em}
+  .hk{color:var(--focus);font-weight:700;text-decoration:underline}
+  .hkk{color:var(--focus);font-weight:700}
+  .notes{margin-top:14px;max-width:1000px}
+  .notes h3{margin:10px 0 4px;font-size:15px} .notes ul{margin:4px 0;padding-left:20px}
+  .pro{color:var(--ok)} .con{color:var(--bad)} .q{color:var(--warn)}
+  kbd{background:#1d212d;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<h1>notion-pm — layouts v2: Plan, Sprint, Notes, Sprint planning</h1>
+<div class="sub">
+  Mockup only (sample data, real schema fields). <b>Plan</b> and <b>Sprint</b> are decided; <b>Notes</b> and <b>Sprint planning</b> show <i>options</i> you can switch between (the planning view is a later feature, here only to look at).<br>
+  <b>Open page</b> (issue dialog, or a note's content pane): <kbd>h</kbd>/<kbd>l</kbd> move across the highlighted properties · <kbd>enter</kbd> edits the selected one · <kbd>j</kbd>/<kbd>k</kbd> scroll the body · <kbd>e</kbd> edits the body · <kbd>esc</kbd> closes. Lists are read-only.<br>
+  Status is a colored diamond: <span style="color:#7a8194">◆ backlog</span> · <span style="color:#7aa2f7">◆ todo</span> · <span style="color:#e0af68">◆ in progress</span> · <span style="color:#bb9af7">◆ in review</span> · <span style="color:#9ece6a">◆ done</span> · <span style="color:#d17aa0">◆ canceled</span>. Pane visibility follows the width slider.
+</div>
+
+<div class="tabs">
+  <span id="vtabs" class="tabs" style="margin:0"></span>
+  <span class="sep"></span>
+  <span id="otabs" class="tabs" style="margin:0"></span>
+  <button id="mbtn"></button>
+</div>
+<div class="ctl">
+  <label>Terminal width: <b id="colsv"></b> cols</label>
+  <input type="range" id="cols" min="60" max="200" value="150">
+  <span class="dim">→ <b id="layoutv"></b></span>
+</div>
+
+<div class="scroll"><div class="wrap" id="wrap">
+  <div class="head"><span id="crumb"></span><span class="r" id="vkeys"></span></div>
+  <div class="term" id="term"></div>
+  <div class="help" id="help"></div>
+</div></div>
+
+<div class="notes" id="notes"></div>
+
+<script>
+const ME='eman';
+const D=(id,s,pr,tag,t,p,ph,ms,a,sp)=>({id,s,pr,tag,t,p,ph,ms,a,sp});
+const KC='Keycloak Migration';
+const ALL=[
+ D(12,'In Progress','High','Feature','wire OIDC callback',KC,'v2','SSO','eman',12),
+ D(15,'In Review','Medium','Feature','client registration',KC,'v2','SSO','eman',12),
+ D(18,'Todo','Urgent','Chore','realm export script',KC,'v2','SSO','eman',12),
+ D(21,'Todo','Medium','Feature','add logout endpoint',KC,'v2','SSO','eman',12),
+ D(24,'Todo','High','Refactor','session TTL config',KC,'v2','SSO','agent',12),
+ D(9,'Done','High','Feature','redirect URI mismatch',KC,'v2','SSO','eman',12),
+ D(7,'Canceled','Low','Chore','legacy auth shim',KC,'v2','SSO','sam',11),
+ D(26,'In Progress','High','Optimize','token refresh race',KC,'v2','Token lifecycle','agent',12),
+ D(31,'Backlog','Low','Research','evaluate passkeys',KC,'v2','Token lifecycle','agent',null),
+ D(34,'Todo','Medium','Feature','revoke tokens on logout',KC,'v2','Token lifecycle','sam',12),
+ D(35,'Done','Medium','Chore','rotate signing keys',KC,'v2','Token lifecycle','sam',11),
+ D(41,'Backlog','Low','Research','rate-limit login',KC,'v2','Hardening','agent',null),
+ D(42,'Backlog','Low','Chore','audit log sink',KC,'v2','Hardening','sam',null),
+ D(3,'Done','High','Chore','export realm config',KC,'v2','Realm migration','sam',11),
+ D(5,'Done','Medium','Chore','import into staging',KC,'v2','Realm migration','sam',11),
+ D(13,'In Progress','Urgent','Optimize','cache stampede','Blog','v1','Performance','agent',12),
+ D(27,'Todo','Low','Design','settings page layout','Blog','v1','Redesign','eman',12),
+ D(29,'Todo','Medium','Design','RSS feed styling','Blog','v1','Redesign','sam',12),
+ D(14,'In Progress','High','Feature','multi-arch image build','Deploy Tools','v1','Packaging','sam',12),
+ D(16,'In Review','Medium','Optimize','image size audit','Deploy Tools','v1','Packaging','sam',12),
+ D(22,'Todo','High','Chore','Helm values schema','Deploy Tools','v1','Packaging','sam',12),
+ D(33,'Done','Medium','Chore','pin base image','Deploy Tools','v1','Packaging','agent',12),
+ D(8,'Done','Medium','Feature','base Dockerfile','Deploy Tools','v1','Packaging','sam',11),
+ // unplanned work (no sprint) for the planning view
+ D(50,'Backlog','Urgent','Optimize','login p95 latency',KC,'v2','Token lifecycle','agent',null),
+ D(51,'Backlog','High','Feature','device authorization flow',KC,'v2','SSO','eman',null),
+ D(52,'Todo','Medium','Chore','upgrade Keycloak to 26',KC,'v2','Hardening','sam',null),
+ D(53,'Backlog','Medium','Design','login page theme',KC,'v2','Hardening','eman',null),
+ D(54,'Todo','High','Feature','image vulnerability scan','Deploy Tools','v1','Packaging','sam',null),
+ D(55,'Backlog','Low','Chore','prune old tags','Deploy Tools','v1','Packaging','agent',null),
+ D(56,'Todo','Medium','Optimize','image build cache','Deploy Tools','v1','Packaging','sam',null),
+ D(57,'Backlog','Low','Design','footer links','Blog','v1','Redesign','eman',null),
+ // already planned into the next sprint
+ D(60,'Todo','High','Feature','SAML bridge spike',KC,'v2','SSO','eman',13),
+ D(61,'Todo','Medium','Chore','staging smoke tests','Deploy Tools','v1','Packaging','sam',13),
+];
+const MSD={'SSO':'Keycloak OIDC login for the web app and the CLI.','Token lifecycle':'Refresh, revocation and key rotation.','Hardening':'Rate limits and audit logging for auth flows.','Realm migration':'Export, import and verify realm config.'};
+// Sprint state is derived from the Date window: today inside = active, start in the future = planned, end in the past = done.
+// `fake` = [closed,total] stand-ins for sprints with no issue rows in this mock
+const SPRINTS=[
+ {num:14,state:'planned',dates:'Jan 5–18',goal:'(no goal yet)',fake:[0,0]},
+ {num:13,state:'planned',dates:'Dec 22–Jan 4',goal:'(no goal yet)'},
+ {num:12,state:'active',dates:'Dec 8–21',goal:'Ship Keycloak SSO to staging and get the multi-arch image build green.'},
+ {num:11,state:'done',dates:'Nov 24–Dec 7',goal:'Realm export/import and signing key rotation.'},
+ {num:10,state:'done',dates:'Nov 10–23',goal:'Auth spike and realm design.',fake:[14,16]},
+ {num:9,state:'done',dates:'Oct 27–Nov 9',goal:'Blog performance pass.',fake:[11,11]},
+ {num:8,state:'done',dates:'Oct 13–26',goal:'Image pipeline groundwork.',fake:[9,12]},
+ {num:7,state:'done',dates:'Sep 29–Oct 12',goal:'Dockerfile cleanup.',fake:[15,15]},
+ {num:6,state:'done',dates:'Sep 15–28',goal:'RSS and feed fixes.',fake:[10,13]},
+ {num:5,state:'done',dates:'Sep 1–14',goal:'Release checklist.',fake:[8,8]},
+ {num:4,state:'done',dates:'Aug 18–31',goal:'Cache layer v1.',fake:[12,14]},
+ {num:3,state:'done',dates:'Aug 4–17',goal:'Project setup.',fake:[9,9]},
+ {num:2,state:'done',dates:'Jul 21–Aug 3',goal:'Kickoff.',fake:[7,10]},
+].map(s=>({...s,n:'SPRINT-'+s.num}));
+const NOTES=[
+ {name:'Realm export strategy',created:'Dec 3',cb:'eman',min:120,eb:'eman',ph:'v2 · Opus'},
+ {name:'Token TTL findings',created:'Dec 9',cb:'agent',min:2880,eb:'agent',ph:'v2 · Opus'},
+ {name:'Rollback checklist',created:'Nov 28',cb:'sam',min:15,eb:'eman',ph:'v2 · Opus',refreshing:true},
+ {name:'Vendor call notes',created:'Dec 11',cb:'eman',min:1,eb:'alex',ph:'v2 · Opus',recent:true},
+ {name:'Passkey evaluation',created:'Nov 20',cb:'agent',min:17280,eb:'agent',ph:'v2 · Opus'},
+ {name:'Security review prep',created:'Oct 30',cb:'sam',min:28800,eb:'sam',ph:'v2 · Opus'},
+];
+const PR={Urgent:0,High:1,Medium:2,Low:3}, PC={Urgent:'bad',High:'warn',Medium:'fg',Low:'dim'};
+const ST=['In Progress','In Review','Todo','Backlog','Done','Canceled'];
+// status = colored diamond only (icon-style alternative is in backlog.md)
+const SG={'In Progress':'◆','In Review':'◆','Todo':'◆','Backlog':'◆','Done':'◆','Canceled':'◆'};
+const SC={'In Progress':'warn','In Review':'acc','Todo':'blue','Backlog':'dim','Done':'ok','Canceled':'pink'};
+const NARROW=100; // below this many columns, show one pane at a time
+const INT={'In Progress':'now','In Review':'now','Todo':'next','Backlog':'later','Done':'done','Canceled':'done'};
+const AS={Active:['◆','warn'],Idle:['◆','dim'],Done:['◆','ok']};
+const GMS={plan:['status','assignee','priority'],sprint:['intent','status','project','assignee']};
+const OPT={notes:[['N1','N1 list | content'],['N2','N2 list | page dialog'],['N3','N3 recency groups | content']],
+           planning:[['PL1','PL1 backlog | sprint'],['PL2','PL2 sprint over backlog'],['PL3','PL3 backlog | sprint | load']]};
+const PLAN_SPRINT=13;
+const S={v:'plan',f:'right',lc:0,msName:'SSO',spNum:12,doneShown:3,lcoll:{},c:0,nc:0,pb:0,ps:0,
+  gm:{plan:'status',sprint:'intent'},mine:false,coll:{},pp:false,toast:'',on:{notes:'N1',planning:'PL1'},
+  pg:null,pk:'issue',pi:0,sc:0,fp:null};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const closed=i=>i.s==='Done'||i.s==='Canceled';
+const bar=(c,t)=>{const f=t?Math.round(c/t*6):0;return '▰'.repeat(f)+'▱'.repeat(6-f)};
+const sortI=a=>a.sort((x,y)=>PR[x.pr]-PR[y.pr]||x.id-y.id);
+const ago=m=>m<2?'1m ago':m<60?m+'m ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+'d ago';
+
+// ---- data selectors -------------------------------------------------------
+const planIssues=()=>ALL.filter(i=>i.p===KC&&i.ph==='v2');
+function msInfo(name){
+  const l=planIssues().filter(i=>i.ms===name), c=l.filter(closed).length;
+  // mirrors the Active state formula: Active if any in progress/review, Done if has issues and all closed, else Idle
+  const state=l.some(i=>INT[i.s]==='now')?'Active':(l.length&&c===l.length?'Done':'Idle');
+  return {name,total:l.length,closed:c,pct:l.length?Math.round(c/l.length*100):0,state,desc:MSD[name]};
+}
+function msGroups(){return ['Active','Idle','Done'].map(st=>({st,items:Object.keys(MSD).map(msInfo).filter(m=>m.state===st)})).filter(g=>g.items.length);}
+const curMs=()=>msInfo(S.msName);
+const curSp=()=>SPRINTS.find(s=>s.num===S.spNum);
+const spIssues=n=>ALL.filter(i=>i.sp===n);
+const spCounts=sp=>{const l=spIssues(sp.num);return l.length?[l.filter(closed).length,l.length]:(sp.fake||[0,0]);};
+function leftRows(){
+  const r=[];
+  if(S.v==='plan'){
+    msGroups().forEach(g=>{const k='plan:'+g.st,c=!!S.lcoll[k];r.push({h:1,k,c,st:g.st,n:g.items.length});if(!c)g.items.forEach(m=>r.push({ms:m}));});
+  }else{
+    [['active','Active'],['planned','Planned'],['done','Done']].forEach(([st,label])=>{
+      let l=SPRINTS.filter(s=>s.state===st).sort((a,b)=>st==='planned'?a.num-b.num:b.num-a.num);
+      if(!l.length) return;
+      const k='sprint:'+st,c=!!S.lcoll[k];
+      r.push({h:1,k,c,st:label,n:l.length,cls:st});
+      if(c) return;
+      const shown=st==='done'?l.slice(0,S.doneShown):l;
+      shown.forEach(sp=>r.push({sp}));
+      if(st==='done'&&l.length>shown.length) r.push({more:l.length-shown.length});
+    });
+  }
+  return r;
+}
+function syncLeft(){const k=leftRows().findIndex(x=>(x.ms&&x.ms.name===S.msName)||(x.sp&&x.sp.num===S.spNum));S.lc=k<0?0:k;}
+function items(){
+  return sortI(S.v==='plan'?planIssues().filter(i=>i.ms===curMs().name):spIssues(curSp().num).filter(i=>!S.mine||i.a===ME));
+}
+function groupsOf(mode,l){
+  const mk=(key,label,glyph,cls,f)=>({key,label,glyph,cls,mode,items:l.filter(f)});
+  let g=[];
+  if(mode==='intent') g=[mk('now','Now','◆','warn',i=>INT[i.s]==='now'),mk('next','Next','◆','blue',i=>INT[i.s]==='next'),mk('later','Later','◆','dim',i=>INT[i.s]==='later'),mk('done','Done','◆','ok',i=>INT[i.s]==='done')];
+  else if(mode==='status') g=ST.map(s=>mk(s,s,SG[s],SC[s],i=>i.s===s));
+  else if(mode==='priority') g=Object.keys(PR).map(p=>mk(p,p,'▪',PC[p],i=>i.pr===p));
+  else{const k=mode==='project'?'p':'a';[...new Set(l.map(i=>i[k]))].sort().forEach(v=>g.push(mk(v,v,'▪','acc',i=>i[k]===v)));}
+  return g.filter(x=>x.items.length);
+}
+const defColl=g=>(g.mode==='intent'&&(g.key==='later'||g.key==='done'))||(g.mode==='status'&&['Backlog','Done','Canceled'].includes(g.key));
+const collKey=g=>S.v+':'+g.mode+':'+g.key;
+const isColl=g=>{const k=collKey(g);return k in S.coll?S.coll[k]:defColl(g);};
+function rows(){
+  const r=[];
+  groupsOf(S.gm[S.v],items()).forEach(g=>{const c=isColl(g);r.push({h:1,g,c});if(!c)g.items.forEach(i=>r.push({i}));});
+  return r;
+}
+const firstItem=r=>{const k=r.findIndex(x=>x.i);return k<0?0:k;};
+function reset(){S.c=firstItem(rows());}
+function sel(){const r=rows();return r[S.c]&&r[S.c].i?r[S.c].i:null;}
+const notesSorted=()=>NOTES.slice().sort((a,b)=>a.min-b.min);
+const curNote=()=>notesSorted()[Math.min(S.nc,NOTES.length-1)];
+const backlog=()=>sortI(ALL.filter(i=>i.sp===null&&!closed(i)));
+const planned=()=>sortI(ALL.filter(i=>i.sp===PLAN_SPRINT));
+
+// ---- editable properties (decided: open page, h/l across properties, enter edits) ----
+function fieldsOf(kind,it){
+  if(kind==='issue') return [
+    {k:'name',label:'Name',val:it.t},
+    {k:'s',label:'Status',val:it.s,cls:SC[it.s],dia:1},
+    {k:'tag',label:'Tags',val:it.tag},
+    {k:'pr',label:'Priority',val:it.pr,cls:PC[it.pr]},
+    {k:'a',label:'Assignee',val:'@'+it.a,cls:'acc'},
+    {k:'ms',label:'Milestone',val:it.ms},
+    {k:'sp',label:'Sprint',val:it.sp?'SPRINT-'+it.sp:'none'}];
+  return [{k:'name',label:'Name',val:it.name},{k:'ph',label:'Phase',val:it.ph}];
+}
+function optsFor(kind,it,k){
+  if(kind==='issue'){
+    if(k==='s') return ST;
+    if(k==='pr') return Object.keys(PR);
+    if(k==='tag') return ['Feature','Optimize','Refactor','Design','Research','Chore'];
+    if(k==='a') return ['eman','agent','sam'];
+    if(k==='ms') return [...new Set(ALL.filter(x=>x.p===it.p&&x.ph===it.ph).map(x=>x.ms))];
+    if(k==='sp') return ['none'].concat(SPRINTS.filter(s=>s.state!=='done').map(s=>s.n));
+  }else if(k==='ph') return ['v2 · Opus','v1 · Haiku','General'];
+  return [];
+}
+function applyField(kind,it,k,v){
+  if(kind==='issue'){
+    if(k==='sp') it.sp=v==='none'?null:+v.replace('SPRINT-','');
+    else it[{name:'t',s:'s',tag:'tag',pr:'pr',a:'a',ms:'ms'}[k]]=v;
+  }else it[k]=v;
+}
+function bodyText(kind,it){
+  if(kind==='note') return `<b># ${esc(it.name)}</b>\n\n<b>## Goal</b>\nWrite down what we decided and why, so it survives the next reorg.\n\n<b>## Context</b>\n- phase: <span class="acc">${esc(it.ph)}</span>\n- last touched ${ago(it.min)} by @${it.eb}\n- see also the milestone notes for SSO\n\n<b>## Findings</b>\n- exporting realms one at a time keeps the blast radius small\n- token lifetimes: access 5 min, refresh 30 min, offline 30 d\n- the vendor confirmed the migration window\n\n<b>## Open questions</b>\n- who owns the rollback runbook?\n- do we freeze config during the export?\n- how do we verify the import?\n\n<b>## Next steps</b>\n- [ ] write the export script\n- [ ] dry run in staging\n- [ ] schedule the cutover`;
+  return `<b>## Goal</b>\n${esc(it.t)} so the flow works end to end.\n\n<b>## Context</b>\nPart of <span class="acc">${esc(it.ms)}</span> in ${esc(it.p)} (${it.ph}).\nTracked in ${it.sp?'SPRINT-'+it.sp:'no sprint yet'}.\n\n<b>## Notes</b>\n- callback path: <span class="acc">/auth/callback</span>\n- state + PKCE verified before exchange\n- <span class="dim">follow-ups tracked separately</span>\n- error pages must not leak the realm name\n\n<b>## Approach</b>\n1. register the client in the dev realm\n2. handle the redirect and exchange the code\n3. store the session and refresh in the background\n4. add tests for the failure paths\n\n<b>## Done when</b>\n- [ ] happy path works against dev\n- [ ] error redirects show a message\n- [ ] docs updated`;
+}
+function pageInner(kind,it,active){
+  const F=fieldsOf(kind,it);
+  const chip=(f,k)=>`<span class="fld ${active&&k===S.pi?'cur':''}">${f.dia?`<span class="${f.cls}">◆</span> `:''}<span class="${f.dia?'':(f.cls||'')}">${esc(f.val)}</span></span>`;
+  let h='<div class="props">';
+  if(kind==='issue') h+=`<div>${chip(F[0],0)} <span class="mut">ISS-${it.id}</span></div><div>${F.slice(1).map((f,k)=>chip(f,k+1)).join('')}</div><div class="mut">${esc(it.p)} › ${it.ph}</div>`;
+  else h+=`<div>${chip(F[0],0)}${chip(F[1],1)}</div><div class="mut">created ${it.created} by @${it.cb} · edited ${ago(it.min)} by @${it.eb}</div>`;
+  return h+`</div><div class="hr"></div><div class="bodyscroll" id="bs"><div class="md">${bodyText(kind,it)}</div></div>`;
+}
+
+// ---- rendering helpers ----------------------------------------------------
+function pane(title,inner,focused,key,cls){return `<div class="pane ${cls||''} ${focused?'focus':''}" data-k="${key}"><span class="t">${title}</span>${inner}</div>`;}
+function irow(i,isSel,c){
+  const t=['9ch','1ch','1fr'];
+  const cells=[`<span class="dim">${isSel?'▸':' '}ISS-${i.id}</span>`,`<span class="${SC[i.s]}">${SG[i.s]}</span>`,`<span>${esc(i.t)}</span>`];
+  if(c.proj){t.push('19ch');cells.push(`<span class="dim">${esc(i.p)}</span>`);}
+  if(c.tag){t.push('9ch');cells.push(`<span class="dim">${i.tag}</span>`);}
+  t.push('7ch');cells.push(`<span class="${PC[i.pr]}">${i.pr}</span>`);
+  if(c.asg){t.push('6ch');cells.push(`<span class="acc">@${i.a}</span>`);}
+  return `<div class="irow ${isSel?'sel':''}" style="grid-template-columns:${t.join(' ')}">${cells.join('')}</div>`;
+}
+function rightInner(lc){
+  const mode=S.gm[S.v];
+  const c={proj:S.v==='sprint'&&mode!=='project'&&lc>=100,tag:lc>=85,asg:mode!=='assignee'&&!(S.v==='sprint'&&S.mine)&&lc>=70};
+  const desc=S.v==='plan'?curMs().desc:curSp().goal;
+  let h=`<div class="desc">${esc(desc)}</div>`;
+  const r=rows();
+  h+=r.map((x,k)=>{const s=k===S.c;
+    if(x.h){const g=x.g,cl=g.items.filter(closed).length,showBar=!(S.v==='plan'&&mode==='status');
+      return `<div class="grp ${s?'sel':''}"><span>${x.c?'▶':'▼'} <span class="${g.cls}">${g.glyph}</span> ${esc(g.label)} (${g.items.length})${x.c?' …':''}</span><span class="sp"></span>${showBar?`<span><span class="acc">${bar(cl,g.items.length)}</span> ${cl}/${g.items.length}</span>`:''}</div>`;}
+    return irow(x.i,s,c);}).join('');
+  if(!r.length) h+='<div class="dim" style="padding:4px">'+(S.v==='sprint'&&curSp().fake&&curSp().fake[1]?'(this mock has no issue rows for this sprint; the app would load them from Notion)':'no issues'+(S.mine?' for you in this sprint':''))+'</div>';
+  return h;
+}
+function leftInner(){
+  return leftRows().map((x,k)=>{const s=k===S.lc;
+    if(x.h){const cls=S.v==='plan'?AS[x.st][1]:({active:'warn',planned:'blue',done:'ok'})[x.cls];
+      return `<div class="grp ${s?'sel':''}">${x.c?'▶':'▼'} <span class="${cls}">◆</span> ${x.st} (${x.n})${x.c?' …':''}</div>`;}
+    if(x.more) return `<div class="irow ${s?'sel':''}" style="grid-template-columns:1fr"><span class="dim">${s?'▸':' '} + load ${Math.min(3,x.more)} more (${x.more} older)</span></div>`;
+    if(x.ms){const m=x.ms;
+      return `<div class="irow ${s?'sel':''}" style="grid-template-columns:1fr auto auto"><span>${s?'▸':' '} ${esc(m.name)}</span><span class="acc">${bar(m.closed,m.total)}</span><span class="dim">${m.pct}%</span></div>`;}
+    const sp=x.sp,[c,t]=spCounts(sp);
+    return `<div class="two ${s?'sel':''}">${s?'▸':' '} ${sp.n}<br><span class="dim">  ${sp.dates}</span> <span class="acc">${bar(c,t)}</span> <span class="dim">${t?c+'/'+t:'—'}</span></div>`;}).join('');
+}
+function phasePicker(){
+  const P=[['v2 · Opus','12 ms','<span class="warn">◆</span>'],['v1 · Haiku','8 ms','<span class="ok">◆</span>'],['General','3 ms','']];
+  return `<div class="picker"><div class="dim">╭ Phase ───────────────╮</div><div class="row">&gt; <span class="dim">type to filter…</span></div>${P.map((p,k)=>`<div class="row ${k===0?'sel':''}">${k===0?'▸':' '} ${esc(p[0].padEnd(14))}<span class="dim">${p[1]}</span> ${p[2]}</div>`).join('')}</div>`;
+}
+function fieldPicker(){
+  const p=S.fp;
+  return `<div class="picker"><div class="dim">╭ ${esc(p.label)} ───────────────╮</div>${p.opts.map((o,k)=>`<div class="row ${k===p.idx?'sel':''}">${k===p.idx?'▸':' '} ${esc(o)}${o===p.cur?' <span class="dim">(current)</span>':''}</div>`).join('')}</div>`;
+}
+
+// ---- view renderers: each returns {cs, rs, html, modal, ctx, hints} -------
+function renderPS(cols,narrow){
+  const f=S.f, mode=S.gm[S.v], share=narrow?1:.72;
+  let ctx,leftT,rightT;
+  if(S.v==='plan'){ctx='Keycloak Migration › v2 · Opus';leftT='Milestones';rightT=`Issues · ${esc(curMs().name)} · by ${mode}`;}
+  else{const sp=curSp(),[c,t]=spCounts(sp);
+    ctx=`Sprint › ${sp.n} · ${sp.dates}${sp.state==='active'?' · day 7/14':''} · ${c}/${t} closed`;leftT='Sprints';
+    rightT=`Issues · ${sp.n}${S.mine?' · mine':''} · by ${mode}`;}
+  let html='';
+  if(!narrow||f==='left') html+=pane(leftT,leftInner(),f==='left','left');
+  if(!narrow||f!=='left') html+=pane(rightT,rightInner(cols*share),f==='right','right');
+  const modal=f==='dialog'&&S.pg;
+  const sp=S.v==='sprint', pl=S.v==='plan';
+  let hints;
+  if(f==='left') hints=[['j/k','move'],['enter','toggle group'],['l','go to issues']].concat(pl?[['space','phase']]:[],[['?','help']]);
+  else if(f==='right') hints=[['j/k','move'],['l','open'],['h',narrow?'back to '+(pl?'milestones':'sprints'):'left pane'],['g','group'],['{ }','jump group']].concat(sp?[['m','mine'],['o','open in Plan']]:[]);
+  else hints=pageHints('close');
+  return {cs:narrow?'1fr':'36ch 1fr',rs:'1fr',html,modal:!!modal,ctx,hints};
+}
+function noteListInner(variant,w){
+  const L=notesSorted(); let h='',last='';
+  if(variant==='N2') h+=`<div class="irow dim" style="grid-template-columns:1fr 9ch 22ch 7ch;padding-bottom:2px"><span>  name</span><span>created</span><span>last edited</span><span></span></div>`;
+  L.forEach((n,k)=>{
+    if(variant==='N3'){const g=n.min<1440?'Today':n.min<10080?'This week':'Older';if(g!==last){h+=`<div class="grp">▼ ${g}</div>`;last=g;}}
+    const s=k===S.nc, ind=(n.refreshing?'<span class="warn">↻</span> ':'')+(n.recent?'<span class="pink">✎ '+ago(n.min)+' @'+n.eb+'</span>':'');
+    h+=variant==='N2'
+     ?`<div class="irow ${s?'sel':''}" style="grid-template-columns:1fr 9ch 22ch 7ch"><span>${s?'▸':' '} ${esc(n.name)} ${ind}</span><span class="dim">${n.created}</span><span class="dim">${ago(n.min)} by @${n.eb}</span><span></span></div>`
+     :`<div class="irow ${s?'sel':''}" style="grid-template-columns:1fr auto auto"><span>${s?'▸':' '} ${esc(n.name)}</span><span>${ind}</span><span class="dim">${ago(n.min)}</span></div>`;
+  });
+  return h;
+}
+function renderNotesView(cols,narrow){
+  const o=S.on.notes,f=S.f,n=curNote();
+  const ctx='Keycloak Migration › v2 · Opus';
+  let html='',cs=narrow?'1fr':'44ch 1fr',modal=false,hints;
+  if(o==='N2'){
+    cs='1fr';html=pane('Notes · by last edited',noteListInner('N2'),f==='left','left');modal=f==='dialog'&&!!S.pg;
+    hints=f==='dialog'?pageHints('close'):[['j/k','move'],['l','open'],['space','phase']];
+  }else{
+    const g=o==='N3';
+    if(!narrow||f==='left') html+=pane(g?'Notes · by recency':'Notes · by last edited',noteListInner(o),f==='left','left');
+    if(!narrow||f==='right') html+=pane(esc(n.name),pageInner('note',f==='right'&&S.pg?S.pg:n,f==='right'),f==='right','right','col');
+    hints=f==='right'?pageHints('back'):[['j/k','move'],['l','open page'],['space','phase']];
+  }
+  return {cs,rs:'1fr',html,modal,ctx,hints};
+}
+function listPane(title,list,cur,focused,key,lc,extra){
+  const c={proj:lc>=100,tag:lc>=85,asg:lc>=70};
+  const body=list.map((i,k)=>irow(i,k===cur,c)).join('')||'<div class="dim" style="padding:4px">empty</div>';
+  return pane(title,(extra||'')+body,focused,key);
+}
+function loadInner(){
+  const sp=planned(),by={},pr={};
+  sp.forEach(i=>{by[i.a]=(by[i.a]||0)+1;pr[i.pr]=(pr[i.pr]||0)+1;});
+  const names=['eman','agent','sam'],max=Math.max(4,...Object.values(by));
+  return `<div class="desc">no estimate property, so "load" is an issue count per person</div>`+
+    names.map(n=>`<div class="irow" style="grid-template-columns:7ch 1fr 3ch"><span class="acc">@${n}</span><span class="acc">${bar(by[n]||0,max)}</span><span>${by[n]||0}</span></div>`).join('')+
+    `<div class="grp" style="margin-top:6px">by priority</div>`+Object.keys(PR).map(p=>`<div class="irow" style="grid-template-columns:7ch 3ch"><span class="${PC[p]}">${p}</span><span>${pr[p]||0}</span></div>`).join('')+
+    `<div class="grp" style="margin-top:6px">total ${sp.length} issues</div>`;
+}
+function renderPlanning(cols,narrow){
+  const o=S.on.planning,f=S.f,B=backlog(),P=planned(),sp=SPRINTS.find(s=>s.num===PLAN_SPRINT);
+  const by={};P.forEach(i=>by[i.a]=(by[i.a]||0)+1);
+  const sum=`<div class="desc">${Object.keys(by).map(a=>'@'+a+' '+by[a]).join(' · ')||'nothing planned yet'} — ${P.length} issues</div>`;
+  const ctx=`Planning › ${sp.n} · ${sp.dates} · ${P.length} planned · ${B.length} in backlog`;
+  const bT='Backlog · no sprint',sT=`${sp.n} · planned`;
+  const show=k=>!narrow||f===k;
+  let html='',cs='1fr',rs='1fr',tab=o==='PL2'?'tab':'h/l';
+  if(o==='PL1'){cs=narrow?'1fr':'1fr 1fr';
+    if(show('pb'))html+=listPane(bT,B,S.pb,f==='pb','pb',cols*.5);
+    if(show('ps'))html+=listPane(sT,P,S.ps,f==='ps','ps',cols*.5,sum);
+  }else if(o==='PL2'){rs=narrow?'1fr':'auto 1fr';
+    if(show('ps'))html+=listPane(sT,P,S.ps,f==='ps','ps',cols,sum);
+    if(show('pb'))html+=listPane(bT,B,S.pb,f==='pb','pb',cols);
+  }else{cs=narrow?'1fr':'1fr 1fr 24ch';
+    if(show('pb'))html+=listPane(bT,B,S.pb,f==='pb','pb',cols*.4);
+    if(show('ps'))html+=listPane(sT,P,S.ps,f==='ps','ps',cols*.4);
+    if(show('pl'))html+=pane('Load',loadInner(),f==='pl','pl');
+  }
+  const hints=f==='pb'?[['j/k','move'],['a','add to sprint'],[tab,'other list'],['esc','leave planning']]
+    :f==='ps'?[['j/k','move'],['r','remove from sprint'],[tab,'other list'],['esc','leave planning']]
+    :[[tab,'other list'],['esc','leave planning']];
+  return {cs,rs,html,modal:false,ctx,hints};
+}
+function pageHints(back){
+  const F=S.pg?fieldsOf(S.pk,S.pg):[];const lab=F[S.pi]?F[S.pi].label.toLowerCase():'property';
+  return [['h/l','property'],['enter','edit '+lab],['j/k','scroll'],['e','edit body'],['esc',back]].concat(S.v==='sprint'&&S.pk==='issue'?[['o','open in Plan']]:[]);
+}
+// key hints: the key's letter is highlighted inside the action word; if it isn't in the word, the key is shown beside it
+const hk=a=>a.map(([k,l])=>{const i=k.length===1?l.toLowerCase().indexOf(k.toLowerCase()):-1;
+  return i>=0?`${esc(l.slice(0,i))}<u class="hk">${esc(l[i])}</u>${esc(l.slice(i+1))}`:`<span class="hkk">${esc(k)}</span> ${esc(l)}`;}).join('  <span class="dim">·</span>  ');
+
+function render(){
+  const cols=+$('cols').value;$('colsv').textContent=cols;$('wrap').style.width=(cols+2)+'ch';
+  const narrow=cols<NARROW;$('layoutv').textContent=narrow?'narrow: one pane at a time':'wide: all panes';
+  $('vtabs').innerHTML=[['plan','1 Plan'],['sprint','2 Sprint'],['notes','3 Notes'],['planning','Sprint planning (later)']].map(([v,l])=>`<button class="${v===S.v?'on':''}" data-v="${v}">${l}</button>`).join('');
+  const OT=OPT[S.v];
+  $('otabs').innerHTML=OT?'<span class="sep"></span>'+OT.map(([k,l])=>`<button class="${k===S.on[S.v]?'on':''}" data-o="${k}">${l}</button>`).join(''):'';
+  $('mbtn').style.display=S.v==='sprint'?'':'none';
+  $('mbtn').textContent=S.mine?'filter: mine (m)':'filter: everyone (m)';
+  $('vkeys').innerHTML=S.v==='planning'?'<b>planning mode</b> · esc leaves':`${S.v==='plan'?'<b>1 Plan</b>':'1 Plan'} · ${S.v==='sprint'?'<b>2 Sprint</b>':'2 Sprint'} · ${S.v==='notes'?'<b>3 Notes</b>':'3 Notes'}`;
+  // clamp cursors
+  if(S.v==='plan'||S.v==='sprint'){const n=rows().length;S.c=Math.max(0,Math.min(S.c,n-1));}
+  if(S.v==='notes') S.nc=Math.max(0,Math.min(S.nc,NOTES.length-1));
+  if(S.v==='planning'){S.pb=Math.max(0,Math.min(S.pb,backlog().length-1));S.ps=Math.max(0,Math.min(S.ps,planned().length-1));}
+  const o=S.v==='notes'?renderNotesView(cols,narrow):S.v==='planning'?renderPlanning(cols,narrow):renderPS(cols,narrow);
+  $('crumb').textContent=' '+o.ctx;
+  const t=$('term');t.style.gridTemplateColumns=o.cs;t.style.gridTemplateRows=o.rs;t.classList.toggle('dimbg',o.modal);
+  const title=S.pg?(S.pk==='issue'?'ISS-'+S.pg.id+' · '+esc(S.pg.t):esc(S.pg.name)):'';
+  t.innerHTML=o.html+(o.modal&&S.pg?`<div class="modal">${pane(title,pageInner(S.pk,S.pg,true),true,'dialog','col')}</div>`:'')+(S.pp?phasePicker():'')+(S.fp?fieldPicker():'');
+  const bs=$('bs');if(bs){S.sc=Math.max(0,Math.min(S.sc,bs.scrollHeight-bs.clientHeight));bs.scrollTop=S.sc;}
+  $('help').innerHTML=' '+(S.toast?esc(S.toast):S.fp||S.pp?hk([['j/k','move'],['enter','commit'],['esc','cancel']]):hk(o.hints));
+  renderDoc();
+}
+function renderDoc(){
+  const V=S.v,o=S.on[V];
+  const L=(c,a)=>a.map(x=>`<li class="${c}">${c==='pro'?'+ ':c==='con'?'− ':''}${x}</li>`).join('');
+  let h='';
+  if(V==='plan'||V==='sprint') h=`<h3>${V==='plan'?'Plan':'Sprint'} — decided layout</h3><ul>${L('pro',['Left pane = '+(V==='plan'?'milestones, grouped by the Active state formula':'sprints: Active (pinned) / Planned / Done (paged, most recent first), computed from the date window'),'Right pane = issues; <kbd>l</kbd> opens the page dialog',V==='sprint'?'<kbd>g</kbd> <kbd>m</kbd> <kbd>{</kbd> <kbd>}</kbd> only act when the right pane has focus':'<kbd>g</kbd> cycles status / assignee / priority (right pane only)'])}</ul>`;
+  else if(V==='notes'){
+    const T={N1:{p:['Content is always visible as the cursor moves; matches the spec sketch','Same left/right shape as Plan and Sprint'],c:['Needs a body fetch per row you rest on (the prefetch rule applies)','Content pane is narrower than a dialog']},
+             N2:{p:['Identical to issues: the list is a full-width table, the page opens in the dialog','No prefetch while scrolling; fetch on open','Room for columns: created, last edited, by'],c:['Notes are read more than issues, and this hides the body until you press <kbd>l</kbd>']},
+             N3:{p:['Groups by when it was last edited (Today / This week / Older) so what changed is on top','Same pane layout as N1'],c:['Groups are a view choice, so a cycling key might be needed','Older notes can pile up in one group']}}[o];
+    h=`<h3>Notes — ${OPT.notes.find(x=>x[0]===o)[1]}</h3><ul>${L('pro',T.p)}${L('con',T.c)}</ul>`+
+      `<h3>Rule used for all open pages</h3><ul>${L('pro',['In the content pane (N1/N3) <kbd>h</kbd>/<kbd>l</kbd> move across the properties and <kbd>esc</kbd> goes back to the list, exactly like the issue dialog. So <kbd>h</kbd> does not mean "back" inside an open page anywhere.'])}</ul>`+
+      `<h3>Questions</h3><ul>${L('q',['Sort: newest edited first (used here)? Or by created, or manual?','Indicators: <span class="warn">↻</span> refreshing and <span class="pink">✎ 1m ago @alex</span> (someone else edited recently) sit at the right of the row. OK?','Which properties show in the header? Here only Name and Phase are editable; created / edited are muted.','Are N1 and N3 worth keeping as separate options, or is recency grouping just a sort setting?'])}</ul>`;
+  }else{
+    const T={PL1:{p:['Both lists side by side, like Jira\'s backlog and sprint panels','Easy to compare what\'s planned with what\'s waiting'],c:['Each list gets only half the width, so columns drop sooner']},
+             PL2:{p:['Full-width rows; sprint on top with the load line, backlog underneath','Closest to Jira\'s stacked panels'],c:['Two stacked lists leave few rows each on a short terminal','Switching lists uses <kbd>tab</kbd> rather than <kbd>h</kbd>/<kbd>l</kbd>']},
+             PL3:{p:['A third pane shows load per person and by priority as you add or remove','Closest to Azure DevOps\' capacity view'],c:['Needs ≥ 150 columns to be comfortable','Without an estimate property, load is only an issue count']}}[o];
+    h=`<h3>Sprint planning — ${OPT.planning.find(x=>x[0]===o)[1]} <span class="dim">(later feature, for looking only)</span></h3><ul>${L('pro',T.p)}${L('con',T.c)}</ul>`+
+      `<h3>Try</h3><ul>${L('pro',['<kbd>a</kbd> adds the selected backlog issue to SPRINT-13, <kbd>r</kbd> removes it from the sprint. The counts and the load update.'])}</ul>`+
+      `<h3>Questions</h3><ul>${L('q',['This is the one place lists are not read-only. Is an explicit "planning mode" (entered with its own key from a Planned sprint) acceptable?','Plan only the next Planned sprint, or let you pick any?','Is an issue count per person enough as "capacity", or should the template get an estimate property later?','Should backlog candidates include issues from every project, or just the current one?'])}</ul>`;
+  }
+  $('notes').innerHTML=h;
+}
+
+// ---- keys ---------------------------------------------------------------
+function pageOpen(){return S.f==='dialog'||(S.v==='notes'&&S.on.notes!=='N2'&&S.f==='right');}
+function openPage(kind,item){S.pg=item;S.pk=kind;S.pi=0;S.sc=0;}
+function leavePage(){S.f=S.f==='dialog'?(S.v==='notes'?'left':'right'):'left';S.fp=null;}
+function openRow(){
+  if(S.v==='notes'){
+    if(S.f==='left'){openPage('note',curNote());S.f=S.on.notes==='N2'?'dialog':'right';}
+    return;
+  }
+  const x=rows()[S.c];
+  if(S.f==='left'){const lx=leftRows()[S.lc];
+    if(lx&&lx.h) S.lcoll[lx.k]=!lx.c;
+    else if(lx&&lx.more) S.doneShown+=3;
+    else S.f='right';
+    return;}
+  if(x&&x.h){S.coll[collKey(x.g)]=!x.c;return;}
+  if(x&&x.i){openPage('issue',x.i);S.f='dialog';}
+}
+function goLeft(){if(S.f==='right'&&S.v!=='notes')S.f='left';else if(S.f==='right'&&S.v==='notes')S.f='left';}
+function jump(d){const r=rows();for(let k=S.c+d;k>=0&&k<r.length;k+=d){if(r[k].h){S.c=k;return;}}}
+function startFieldPicker(){
+  const F=fieldsOf(S.pk,S.pg),f=F[S.pi];
+  if(f.k==='name'){const v=window.prompt('Rename',f.val);if(v&&v.trim()){applyField(S.pk,S.pg,'name',v.trim());S.toast='saved (mock): Name → '+v.trim();}return;}
+  const opts=optsFor(S.pk,S.pg,f.k);
+  let cur=f.val.replace(/^@/,'');
+  S.fp={label:f.label,k:f.k,opts,idx:Math.max(0,opts.indexOf(cur)),cur};
+}
+function pickerKey(k){
+  const p=S.fp;
+  if(k==='Escape'){S.fp=null;return;}
+  if(k==='j')p.idx=Math.min(p.opts.length-1,p.idx+1);
+  else if(k==='k')p.idx=Math.max(0,p.idx-1);
+  else if(k==='Enter'){const v=p.opts[p.idx];applyField(S.pk,S.pg,p.k,v);S.toast='saved (mock): '+p.label+' → '+v;S.fp=null;}
+}
+function setView(v){S.v=v;S.fp=null;S.pp=false;S.pg=null;
+  S.f=v==='planning'?'pb':v==='notes'?'left':'right';
+  if(v==='plan'||v==='sprint'){reset();syncLeft();}}
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  const k=e.key; S.toast='';
+  if(S.fp){pickerKey(k);render();return;}
+  if(k===' '){e.preventDefault();if(S.v==='plan'||S.v==='notes')S.pp=!S.pp;else S.toast='Sprints live in the left pane: press h';render();return;}
+  if(k==='Escape'){
+    if(S.pp)S.pp=false;
+    else if(pageOpen())leavePage();
+    else if(S.v==='planning')S.toast='would leave planning mode and return to Sprint (mock stays here)';
+    render();return;
+  }
+  if(S.pp) return;
+  if(pageOpen()){
+    const n=fieldsOf(S.pk,S.pg).length;
+    if(k==='h')S.pi=Math.max(0,S.pi-1);
+    else if(k==='l')S.pi=Math.min(n-1,S.pi+1);
+    else if(k==='Enter')startFieldPicker();
+    else if(k==='j')S.sc+=18;
+    else if(k==='k')S.sc=Math.max(0,S.sc-18);
+    else if(k==='e')S.toast='would open $EDITOR on a temp .md of the body, then save if changed (mock)';
+    else if(k==='o'&&S.v==='sprint'&&S.pk==='issue')S.toast=`→ would switch to Plan: ${S.pg.p} › ${S.pg.ph} › ${S.pg.ms}, cursor on ISS-${S.pg.id}`;
+    else return;
+    render();return;
+  }
+  if(S.v==='planning'){
+    const o=S.on.planning,order=o==='PL3'?['pb','ps','pl']:['pb','ps'],i=order.indexOf(S.f);
+    if(k==='j'||k==='k'){const d=k==='j'?1:-1;if(S.f==='pb')S.pb=Math.max(0,Math.min(backlog().length-1,S.pb+d));else if(S.f==='ps')S.ps=Math.max(0,Math.min(planned().length-1,S.ps+d));}
+    else if(k==='l'||(k==='Tab'&&!e.shiftKey)){e.preventDefault();S.f=order[Math.min(order.length-1,i+1)];if(k==='Tab'&&o==='PL2')S.f=order[(i+1)%order.length];}
+    else if(k==='h'||(k==='Tab'&&e.shiftKey)){e.preventDefault();S.f=order[Math.max(0,i-1)];if(k==='Tab'&&o==='PL2')S.f=order[(i+order.length-1)%order.length];}
+    else if(k==='a'&&S.f==='pb'){const it=backlog()[S.pb];if(it){it.sp=PLAN_SPRINT;S.toast='added ISS-'+it.id+' to SPRINT-13 (mock)';}}
+    else if(k==='r'&&S.f==='ps'){const it=planned()[S.ps];if(it){it.sp=null;S.toast='removed ISS-'+it.id+' from SPRINT-13 (mock)';}}
+    else return;
+    render();return;
+  }
+  if(k==='1')setView('plan');else if(k==='2')setView('sprint');else if(k==='3')setView('notes');
+  else if(k==='l'||k==='Enter') openRow();
+  else if(k==='h') goLeft();
+  else if(k==='{'&&S.f==='right'&&S.v!=='notes') jump(-1); else if(k==='}'&&S.f==='right'&&S.v!=='notes') jump(1);
+  else if(k==='j'||k==='k'){
+    const d=k==='j'?1:-1;
+    if(S.v==='notes'){S.nc=Math.max(0,Math.min(NOTES.length-1,S.nc+d));}
+    else if(S.f==='left'){
+      const lr=leftRows();S.lc=Math.max(0,Math.min(lr.length-1,S.lc+d));const lx=lr[S.lc];
+      if(lx&&lx.ms){S.msName=lx.ms.name;reset();}else if(lx&&lx.sp){S.spNum=lx.sp.num;reset();}
+    }else if(S.f==='right'){S.c=Math.max(0,Math.min(rows().length-1,S.c+d));}
+  }
+  else if(k==='g'&&S.f==='right'&&S.v!=='notes'){const G=GMS[S.v],c=G.indexOf(S.gm[S.v]);S.gm[S.v]=G[(c+1)%G.length];reset();}
+  else if(k==='m'&&S.v==='sprint'&&S.f==='right'){S.mine=!S.mine;reset();}
+  else return;
+  render();
+});
+$('vtabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setView(b.dataset.v);render();}});
+$('otabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.on[S.v]=b.dataset.o;S.fp=null;S.pg=null;S.f=S.v==='planning'?'pb':'left';render();}});
+$('mbtn').addEventListener('click',()=>{S.mine=!S.mine;reset();render();});
+$('term').addEventListener('click',e=>{const p=e.target.closest('.pane');if(!p||S.fp||pageOpen())return;const k=p.dataset.k;
+  if(['left','right','pb','ps','pl'].includes(k)){S.f=k;if(S.v==='notes'&&k==='right')openPage('note',curNote());render();}});
+$('cols').addEventListener('input',render);
+reset();syncLeft();render();
+</script>
+</body>
+</html>

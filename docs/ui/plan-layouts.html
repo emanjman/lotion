@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>notion-pm — Plan layout options</title>
+<style>
+  :root{--bg:#0f1115;--term:#161922;--fg:#d6d9e0;--dim:#7a8194;--line:#3a4052;--focus:#7aa2f7;--sel:#283457;--ok:#9ece6a;--warn:#e0af68;--bad:#f7768e;--acc:#bb9af7}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif;padding:20px}
+  h1{font-size:18px;margin:0 0 4px} .sub{color:var(--dim);margin-bottom:14px}
+  .tabs,.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  button{background:#1d212d;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit}
+  button.on{background:var(--sel);border-color:var(--focus);color:#fff}
+  label{color:var(--dim)} input[type=range]{width:220px}
+  .scroll{overflow-x:auto;padding-bottom:8px}
+  .wrap{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--term);border:1px solid var(--line);border-radius:8px;padding:8px;position:relative}
+  .head{display:flex;justify-content:space-between;color:var(--fg);padding:0 4px 6px;white-space:pre}
+  .head .r{color:var(--dim)} .head .r b{color:var(--focus)}
+  .term{display:grid;gap:4px;height:calc(26 * 1.4em);position:relative}
+  .pane{border:1px solid var(--line);border-radius:6px;position:relative;padding:10px 6px 4px;overflow:hidden;min-width:0}
+  .pane.focus{border-color:var(--focus)}
+  .pane .t{position:absolute;top:-1px;left:10px;transform:translateY(-55%);background:var(--term);padding:0 6px;color:var(--dim);font-size:12px}
+  .pane.focus .t{color:var(--focus)}
+  .row{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;border-radius:3px}
+  .row.sel{background:#232838}.pane.focus .row.sel{background:var(--sel);color:#fff}
+  .grp{color:var(--dim);padding:2px 4px 0;white-space:nowrap}
+  .dim{color:var(--dim)} .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)} .acc{color:var(--acc)}
+  .desc{color:var(--dim);border-bottom:1px dashed var(--line);margin:0 0 4px;padding:0 4px 4px;white-space:normal}
+  .props{padding:0 4px}.hr{border-top:1px solid var(--line);margin:4px 4px}
+  .md{padding:0 4px;white-space:pre-wrap}
+  .rail .row{text-align:center;padding:2px 0 4px}
+  .picker{position:absolute;left:50%;top:14%;transform:translateX(-50%);width:min(60ch,90%);background:#1b1f2c;border:1px solid var(--focus);border-radius:8px;padding:10px 12px;z-index:5;box-shadow:0 8px 30px #000a}
+  .term.dimbg>.pane{opacity:.3}
+  .modal{position:absolute;left:12%;right:12%;top:5%;bottom:5%;z-index:5;background:#1b1f2c;border-radius:8px;box-shadow:0 10px 40px #000c}
+  .modal .pane{height:100%;border-color:var(--focus)}
+  .help{color:var(--dim);padding:6px 4px 0;white-space:pre-wrap}
+  .badge{display:inline-block;background:#3b2d12;color:var(--warn);border-radius:4px;padding:0 6px;margin-left:8px;font-size:12px}
+  .notes{margin-top:14px;max-width:900px}
+  .notes h3{margin:0 0 4px;font-size:15px} .notes ul{margin:4px 0;padding-left:20px}
+  .pro{color:var(--ok)} .con{color:var(--bad)}
+  kbd{background:#1d212d;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<h1>notion-pm — Plan layout options</h1>
+<div class="sub">Mockup only (sample data). Click the pane or just use <kbd>h</kbd> <kbd>l</kbd> to move focus, <kbd>j</kbd> <kbd>k</kbd> to move the cursor.</div>
+
+<div class="tabs" id="tabs"></div>
+<div class="ctl">
+  <label>Terminal width: <b id="colsv"></b> cols</label>
+  <input type="range" id="cols" min="80" max="200" value="150">
+  <label><input type="checkbox" id="fb" checked> C falls back to A below 110 cols</label>
+  <span id="fbbadge"></span>
+</div>
+
+<div class="scroll"><div class="wrap" id="wrap">
+  <div class="head"><span id="crumb"></span><span class="r"><b>1 Plan</b> · 2 Sprint · 3 Notes</span></div>
+  <div class="term" id="term"></div>
+  <div class="help" id="help"></div>
+</div></div>
+
+<div class="notes" id="notes"></div>
+
+<script>
+const MS = [
+  {n:'SSO',        d:4, t:7, desc:'Keycloak OIDC login for the web app and the CLI.'},
+  {n:'Packaging',  d:2, t:8, desc:'Container images, Helm chart and release pipeline.'},
+  {n:'Observability', d:0, t:5, desc:'Metrics, tracing and audit logs for auth flows.'},
+];
+const ISS = {
+  0:[
+    {s:'in progress',ty:'feat',t:'wire OIDC callback',sev:3,a:'@eman'},
+    {s:'in progress',ty:'fix', t:'token refresh race',sev:4,a:'@agent'},
+    {s:'todo',ty:'feat',t:'add logout endpoint',sev:2,a:'@eman'},
+    {s:'todo',ty:'chore',t:'realm export script',sev:2,a:'@eman'},
+    {s:'todo',ty:'feat',t:'session TTL config',sev:1,a:'@agent'},
+    {s:'done',ty:'feat',t:'client registration',sev:3,a:'@eman'},
+    {s:'done',ty:'fix', t:'redirect URI mismatch',sev:3,a:'@eman'},
+  ],
+  1:[{s:'in progress',ty:'feat',t:'multi-arch image build',sev:3,a:'@eman'},{s:'todo',ty:'chore',t:'Helm values schema',sev:2,a:'@agent'},{s:'done',ty:'feat',t:'base Dockerfile',sev:2,a:'@eman'}],
+  2:[{s:'todo',ty:'feat',t:'login latency metric',sev:2,a:'@eman'},{s:'todo',ty:'feat',t:'audit log sink',sev:3,a:'@agent'}],
+};
+const ORDER=['in progress','todo','done'];
+const SG={'in progress':'◆','todo':'◇','done':'✓'};
+const SC={'in progress':'warn','todo':'dim','done':'ok'};
+const OPTS={
+ A:{name:'A  Sliding columns',pros:['Roomy panes; same two-pane shape as Notes and Sprint','Works at any width'],cons:['Only 2 panes visible; the milestone leaves view while you read a body (header carries "› SSO")']},
+ B:{name:'B  Three fixed',pros:['Everything visible at once'],cons:['Needs ~150+ cols','Titles and bodies get cramped']},
+ C:{name:'C  Collapsing rail (lean)',pros:['Keeps orientation: rail always shows milestones','Body gets the width','Same shape as A on the right-hand side'],cons:['Rail relies on abbreviations/icons to tell milestones apart','Panes shift when focus moves']},
+ D:{name:'D  Bottom preview',pros:['Closest to the legacy app'],cons:['Terminals are short; body gets very few lines','Inconsistent with Notes/Sprint (list left, selection right)']},
+ E:{name:'E  Full-screen issue',pros:['Simplest; maximum reading room'],cons:['No preview while scrolling issues, which fights the prefetch design']},
+ G:{name:'G  Milestones | issues + page dialog',pros:['Phase is the only picker, so the hierarchy is clear: phase scopes the screen, milestones live inside it','Milestones and issues stay visible; titles are usually enough','Page content opens like Notion\'s center peek, full reading room, then closes back to the same cursor'],cons:['Body is never visible while scrolling issues (so prefetch should start on dialog open or after a longer settle, not on every row)','Needs a clear key to close the dialog: h / esc']},
+ F:{name:'F  Milestone as picker',pros:['One layout (list | selection) in all three views','Most room for issues and body'],cons:['No always-visible milestone overview']},
+};
+const S={opt:'G',focus:'issues',mi:0,ii:0,pp:false};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const bar=(d,t)=>{const f=Math.round(d/t*6);return '▰'.repeat(f)+'▱'.repeat(6-f)};
+
+function flat(){return ORDER.flatMap(g=>ISS[S.mi].filter(i=>i.s===g))}
+function pane(title,cls,inner,focused,key){return `<div class="pane ${cls} ${focused?'focus':''}" data-k="${key}" style="${''}"><span class="t">${title}</span>${inner}</div>`}
+
+function msPane(rail){
+  const f=S.focus==='milestones';
+  const rows=MS.map((m,i)=>{
+    const sel=i===S.mi?'sel':'';
+    return rail
+      ? `<div class="row ${sel}">${esc(m.n.slice(0,3))}<br><span class="dim">${m.d}/${m.t}</span></div>`
+      : `<div class="row ${sel}">${i===S.mi?'▸':' '}◈ ${esc(m.n.padEnd(13))}<span class="${m.d===m.t?'ok':'acc'}">${bar(m.d,m.t)}</span> <span class="dim">${m.d}/${m.t}</span></div>`;
+  }).join('');
+  return pane(rail?'':'Milestones',rail?'rail':'',rows,f,'milestones');
+}
+function issPane(withDesc=true){
+  const f=S.focus==='issues', items=flat(); let h='';
+  if(withDesc && S.focus!=='body') h+=`<div class="desc">${esc(MS[S.mi].desc)}</div>`;
+  let idx=0;
+  ORDER.forEach(g=>{
+    const list=items.filter(i=>i.s===g); if(!list.length) return;
+    h+=`<div class="grp">▼ <span class="${SC[g]}">${SG[g]}</span> ${g} (${list.length})</div>`;
+    list.forEach(i=>{const sel=idx===S.ii?'sel':'';
+      h+=`<div class="row ${sel}">${idx===S.ii?'▸':' '} <span class="${SC[g]}">${SG[g]}</span> ${i.ty.padEnd(5)} ${esc(i.t)} <span class="dim">sev ${i.sev}</span></div>`;idx++;});
+  });
+  return pane('Issues · '+MS[S.mi].n,'',h,f,'issues');
+}
+function bodyPane(){
+  const i=flat()[S.ii]||flat()[0], f=S.focus==='body';
+  const h=`<div class="props"><span class="${SC[i.s]}">${SG[i.s]} ${i.s}</span> · ${i.ty} · sev ${i.sev} · <span class="acc">${i.a}</span><br><span class="dim">Keycloak › v2 › ${esc(MS[S.mi].n)}</span></div><div class="hr"></div>`+
+  `<div class="md"><b>## Goal</b>\n${esc(i.t)} so the web app can exchange the\nauthorization code for tokens.\n\n<b>## Notes</b>\n- callback path: <span class="acc">/auth/callback</span>\n- state + PKCE verified before exchange\n- <span class="dim">refresh handled in a separate issue</span>\n\n<b>## Done when</b>\n- [ ] happy path works against dev realm\n- [ ] error redirects show a message</div>`;
+  return pane(esc(i.t),'',h,f,'body');
+}
+function picker(){
+  const rows=MS.map((m,i)=>`<div class="row ${i===S.mi?'sel':''}">${i===S.mi?'▸':' '} ${esc(m.n.padEnd(14))}<span class="acc">${bar(m.d,m.t)}</span> <span class="dim">${m.d}/${m.t}</span></div>`).join('');
+  return `<div class="picker"><div class="dim">╭ Milestone ──────────╮</div><div class="row">&gt; <span class="dim">type to filter…</span></div>${rows}</div>`;
+}
+
+function phasePicker(){
+  const P=[['v2 · Opus','12 ms','●'],['v1 · Haiku','8 ms','✓'],['General','3 ms','']];
+  return `<div class="picker"><div class="dim">╭ Phase ───────────────╮</div><div class="row">&gt; <span class="dim">type to filter…</span></div>${P.map((p,i)=>`<div class="row ${i===0?'sel':''}">${i===0?'▸':' '} ${esc(p[0].padEnd(14))}<span class="dim">${p[1]}</span> ${p[2]}</div>`).join('')}<div class="dim">enter commit · esc cancel</div></div>`;
+}
+function layout(cols){
+  let o=S.opt, fb=false;
+  if(o==='C' && $('fb').checked && cols<110){o='A';fb=true;}
+  $('fbbadge').innerHTML=fb?'<span class="badge">showing A (fallback)</span>':'';
+  const f=S.focus; let cols_='',rows_='',html='',crumb='',modal=false;
+  const ms=()=>msPane(false), rail=()=>msPane(true);
+  if(o==='A'){
+    if(f==='body'){cols_='1fr 1.4fr';html=issPane(false)+bodyPane();crumb=` › ${MS[S.mi].n}`;}
+    else{cols_='1fr 1.3fr';html=ms()+issPane();}
+  }else if(o==='B'){cols_='1fr 1.2fr 1.5fr';html=ms()+issPane()+bodyPane();}
+  else if(o==='C'){
+    if(f==='milestones'){cols_='1.1fr 1.4fr';html=ms()+issPane();}
+    else if(f==='issues'){cols_='9ch 1.1fr 1.5fr';html=rail()+issPane()+bodyPane();}
+    else{cols_='9ch .8fr 2fr';html=rail()+issPane(false)+bodyPane();}
+  }else if(o==='D'){
+    cols_='1fr 2fr';rows_='1fr 1fr';
+    html=ms()+issPane()+bodyPane().replace('class="pane','style="grid-column:1/3" class="pane');
+  }else if(o==='E'){
+    if(f==='body'){cols_='1fr';html=bodyPane();crumb=` › ${MS[S.mi].n}`;}
+    else{cols_='1fr 1.6fr';html=ms()+issPane();}
+  }else if(o==='G'){
+    cols_='1fr 1.6fr';html=ms()+issPane();
+    modal=f==='body';
+  }else if(o==='F'){
+    cols_='1fr 1.5fr';rows_='auto 1fr';
+    const sc=`<div class="pane" data-k="milestones" style="grid-column:1/3;padding:8px 10px 6px"><span class="t">Scope</span>◈ ${esc(MS[S.mi].n)}  <span class="acc">${bar(MS[S.mi].d,MS[S.mi].t)}</span> <span class="dim">${MS[S.mi].d}/${MS[S.mi].t} — ${esc(MS[S.mi].desc)}</span></div>`;
+    html=sc+issPane(false)+bodyPane();
+  }
+  const t=$('term');t.style.gridTemplateColumns=cols_;t.style.gridTemplateRows=rows_||'1fr';
+  t.classList.toggle('dimbg',modal);
+  t.innerHTML=html+(modal?`<div class="modal">${bodyPane()}</div>`:'')+(o==='F'&&f==='milestones'?picker():'')+(S.pp?phasePicker():'');
+  $('crumb').textContent=` Keycloak Migration › v2 · Opus${crumb}`;
+  const H={milestones:'j/k move · l/enter open milestone · p project · space phase · ? help',issues:'j/k move · h milestones · l body · ctrl+e edit · < > move status · dd delete · g group',body:'j/k scroll · h back · ctrl+e edit in $EDITOR'};
+  $('help').textContent=' '+(S.pp?'type to filter · enter commit · esc cancel':o==='F'&&f==='milestones'?'type to filter · enter commit · esc cancel':o==='G'&&f==='body'?'j/k scroll · h/esc close · ctrl+e edit in $EDITOR':H[f]);
+  return o;
+}
+function renderNotes(){
+  const O=OPTS[S.opt];
+  $('notes').innerHTML=`<h3>${O.name}</h3><ul>${O.pros.map(p=>`<li class="pro">+ ${p}</li>`).join('')}${O.cons.map(c=>`<li class="con">− ${c}</li>`).join('')}</ul>`;
+}
+function render(){
+  const cols=+$('cols').value;$('colsv').textContent=cols;$('wrap').style.width=(cols+2)+'ch';
+  $('tabs').innerHTML=Object.keys(OPTS).map(k=>`<button class="${k===S.opt?'on':''}" data-o="${k}">${OPTS[k].name}</button>`).join('');
+  layout(cols);renderNotes();
+}
+// focus order per option
+function order(){
+  if(S.opt==='F') return ['milestones','issues','body'];
+  return ['milestones','issues','body'];
+}
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  const k=e.key,o=order(),i=o.indexOf(S.focus);
+  if(k===' '){e.preventDefault();S.pp=!S.pp;render();return;}
+  if(k==='Escape'){if(S.pp)S.pp=false;else if(S.opt==='G'&&S.focus==='body')S.focus='issues';render();return;}
+  if(S.pp) return;
+  if(k==='l'||k==='Enter'){S.focus=o[Math.min(i+1,2)];}
+  else if(k==='h'){S.focus=o[Math.max(i-1,0)];}
+  else if(k==='j'||k==='k'){
+    const d=k==='j'?1:-1;
+    if(S.focus==='milestones'){S.mi=(S.mi+d+MS.length)%MS.length;S.ii=0;}
+    else if(S.focus==='issues'){S.ii=Math.max(0,Math.min(flat().length-1,S.ii+d));}
+  } else return;
+  render();
+});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.opt=b.dataset.o;render();}});
+$('term').addEventListener('click',e=>{const p=e.target.closest('.pane');if(p&&p.dataset.k){S.focus=p.dataset.k;render();}});
+$('cols').addEventListener('input',render);$('fb').addEventListener('change',render);
+render();
+</script>
+</body>
+</html>

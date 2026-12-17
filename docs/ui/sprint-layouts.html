@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>notion-pm — Sprint layout options</title>
+<style>
+  :root{--bg:#0f1115;--term:#161922;--fg:#d6d9e0;--dim:#7a8194;--line:#3a4052;--focus:#7aa2f7;--sel:#283457;--ok:#9ece6a;--warn:#e0af68;--bad:#f7768e;--acc:#bb9af7}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif;padding:20px}
+  h1{font-size:18px;margin:0 0 4px} .sub{color:var(--dim);margin-bottom:14px;max-width:900px}
+  .tabs,.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  button{background:#1d212d;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit}
+  button.on{background:var(--sel);border-color:var(--focus);color:#fff}
+  label{color:var(--dim)} input[type=range]{width:220px}
+  .scroll{overflow-x:auto;padding-bottom:8px}
+  .wrap{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--term);border:1px solid var(--line);border-radius:8px;padding:8px;position:relative}
+  .head{display:flex;justify-content:space-between;padding:0 4px;white-space:pre}
+  .head .r{color:var(--dim)} .head .r b{color:var(--focus)}
+  .goal{color:var(--dim);padding:0 4px 6px;white-space:pre-wrap}
+  .term{display:grid;gap:4px;height:calc(26 * 1.4em);position:relative}
+  .pane{border:1px solid var(--line);border-radius:6px;position:relative;padding:10px 6px 4px;overflow:hidden;min-width:0}
+  .pane.focus{border-color:var(--focus)}
+  .pane .t{position:absolute;top:-1px;left:10px;transform:translateY(-55%);background:var(--term);padding:0 6px;color:var(--dim);font-size:12px}
+  .pane.focus .t{color:var(--focus)}
+  .irow{display:grid;gap:0 1ch;padding:0 4px;border-radius:3px;white-space:nowrap}
+  .irow>span{overflow:hidden;text-overflow:ellipsis}
+  .sel{background:#232838}.pane.focus .sel{background:var(--sel);color:#fff}
+  .grp{color:var(--dim);padding:2px 4px 0;white-space:nowrap;border-radius:3px}
+  .grp.sel{color:var(--fg)}
+  .dim{color:var(--dim)} .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)} .acc{color:var(--acc)} .fg{color:var(--fg)}
+  .props{padding:0 4px}.hr{border-top:1px solid var(--line);margin:4px 4px}
+  .md{padding:0 4px;white-space:pre-wrap}
+  .picker{position:absolute;left:50%;top:14%;transform:translateX(-50%);width:min(60ch,90%);background:#1b1f2c;border:1px solid var(--focus);border-radius:8px;padding:10px 12px;z-index:6;box-shadow:0 8px 30px #000a}
+  .picker .row{padding:0 4px;border-radius:3px}
+  .term.dimbg>.pane{opacity:.3}
+  .modal{position:absolute;left:12%;right:12%;top:5%;bottom:5%;z-index:5;background:#1b1f2c;border-radius:8px;box-shadow:0 10px 40px #000c}
+  .modal .pane{height:100%;border-color:var(--focus)}
+  .help{color:var(--dim);padding:6px 4px 0;white-space:pre-wrap;min-height:2.2em}
+  .notes{margin-top:14px;max-width:900px}
+  .notes h3{margin:0 0 4px;font-size:15px} .notes ul{margin:4px 0;padding-left:20px}
+  .pro{color:var(--ok)} .con{color:var(--bad)}
+  kbd{background:#1d212d;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<h1>notion-pm — Sprint layout options</h1>
+<div class="sub">Mockup only (sample data). Intent: Sprint is the daily driver, so every option opens on <b>mine</b>, with the cursor on the work you're already doing.
+Keys: <kbd>j</kbd> <kbd>k</kbd> move · <kbd>l</kbd>/<kbd>enter</kbd> open · <kbd>h</kbd>/<kbd>esc</kbd> back · <kbd>m</kbd> mine⇄everyone · <kbd>g</kbd> cycle grouping · <kbd>o</kbd> open in Plan · <kbd>space</kbd> sprint picker.</div>
+
+<div class="tabs" id="tabs"></div>
+<div class="ctl">
+  <label>Terminal width: <b id="colsv"></b> cols</label>
+  <input type="range" id="cols" min="80" max="200" value="150">
+  <button id="mbtn"></button>
+</div>
+
+<div class="scroll"><div class="wrap" id="wrap">
+  <div class="head"><span id="crumb"></span><span class="r"><b>2 Sprint</b> · 1 Plan · 3 Notes</span></div>
+  <div class="goal" id="goal"></div>
+  <div class="term" id="term"></div>
+  <div class="help" id="help"></div>
+</div></div>
+
+<div class="notes" id="notes"></div>
+
+<script>
+const ME='eman';
+const I=(id,s,pr,tag,t,p,ph,ms,a)=>({id,s,pr,tag,t,p,ph,ms,a});
+const ALL=[
+ I(12,'In Progress','High','Feature','wire OIDC callback','Keycloak Migration','v2','SSO','eman'),
+ I(15,'In Review','Medium','Feature','client registration','Keycloak Migration','v2','SSO','eman'),
+ I(18,'Todo','Urgent','Chore','realm export script','Keycloak Migration','v2','SSO','eman'),
+ I(21,'Todo','Medium','Feature','add logout endpoint','Keycloak Migration','v2','SSO','eman'),
+ I(27,'Todo','Low','Design','settings page layout','Blog','v1','Redesign','eman'),
+ I(9,'Done','High','Feature','redirect URI mismatch','Keycloak Migration','v2','SSO','eman'),
+ I(13,'In Progress','Urgent','Optimize','cache stampede','Blog','v1','Performance','agent'),
+ I(24,'Todo','High','Refactor','session TTL config','Keycloak Migration','v2','SSO','agent'),
+ I(31,'Backlog','Low','Research','evaluate passkeys','Keycloak Migration','v2','SSO','agent'),
+ I(33,'Done','Medium','Chore','pin base image','Deploy Tools','v1','Packaging','agent'),
+ I(14,'In Progress','High','Feature','multi-arch image build','Deploy Tools','v1','Packaging','sam'),
+ I(16,'In Review','Medium','Optimize','image size audit','Deploy Tools','v1','Packaging','sam'),
+ I(22,'Todo','High','Chore','Helm values schema','Deploy Tools','v1','Packaging','sam'),
+ I(29,'Todo','Medium','Design','RSS feed styling','Blog','v1','Redesign','sam'),
+ I(8,'Done','Medium','Feature','base Dockerfile','Deploy Tools','v1','Packaging','sam'),
+ I(7,'Canceled','Low','Chore','legacy auth shim','Keycloak Migration','v2','SSO','sam'),
+];
+const PR={Urgent:0,High:1,Medium:2,Low:3}, PC={Urgent:'bad',High:'warn',Medium:'fg',Low:'dim'};
+const ST=['In Progress','In Review','Todo','Backlog','Done','Canceled'];
+const SG={'In Progress':'◆','In Review':'◈','Todo':'◇','Backlog':'○','Done':'✓','Canceled':'✗'};
+const SC={'In Progress':'warn','In Review':'acc','Todo':'fg','Backlog':'dim','Done':'ok','Canceled':'dim'};
+const INT={'In Progress':'now','In Review':'now','Todo':'next','Backlog':'later','Done':'done','Canceled':'done'};
+const GM=['intent','status','project','assignee'];
+const OPTS={
+ S1:{name:'S1  Now / Next list',pros:['One focused list: "Now" (in progress + in review) first, then Next, with Later and Done collapsed','Cursor opens on your first Now issue; nothing to navigate to','Most room for columns (project, tag, priority)','Same page dialog as Plan, so one pattern to learn'],cons:['You have to open the dialog to read an issue; no always-visible detail','Overview (everyone) is just a longer list']},
+ S2:{name:'S2  List | detail pane',pros:['Always see the description of the issue under the cursor while triaging','Matches the original "list left, selection right" sketch','l focuses the pane for scrolling, no dialog needed'],cons:['Plan uses a dialog and Sprint a pane: two patterns','List gets ~60% width, so project/tag columns drop sooner','Prefetch runs on every row again (rate-limit cost)']},
+ S3:{name:'S3  Focus card + queue',pros:['A "selected issue" card pinned on top (properties, location, first lines of body) with the queue below','Day-to-day feel: what you are on is big, what is next is a list','List keeps full width']  ,cons:['Card eats ~8 rows of a short terminal','Needs body fetch for the card as the cursor moves (or card shows properties only)']},
+ S4:{name:'S4  Group rail | issues',pros:['Left rail is the grouping axis (assignee / project / status) with per-group progress, so overview/review reads quickly','Mine mode is still a single short list','Reuses the "list | selection" shape from Notes'],cons:['More chrome than needed for a daily "mine" check','Two lists to move between (h/l), unlike S1/S3']},
+};
+const S={o:'S1',mine:true,gm:{S1:'intent',S2:'status',S3:'intent',S4:'assignee'},c:0,gi:0,f:'list',coll:{},pp:false,toast:''};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const bar=(d,t)=>{const f=t?Math.round(d/t*6):0;return '▰'.repeat(f)+'▱'.repeat(6-f)};
+const closed=i=>i.s==='Done'||i.s==='Canceled';
+
+const list=()=>ALL.filter(i=>!S.mine||i.a===ME).sort((a,b)=>PR[a.pr]-PR[b.pr]||a.id-b.id);
+function groupsOf(mode,l){
+  const mk=(key,label,glyph,cls,f)=>({key,label,glyph,cls,mode,items:l.filter(f)});
+  let g=[];
+  if(mode==='intent') g=[mk('now','Now','◆','warn',i=>INT[i.s]==='now'),mk('next','Next','◇','fg',i=>INT[i.s]==='next'),mk('later','Later','○','dim',i=>INT[i.s]==='later'),mk('done','Done','✓','ok',i=>INT[i.s]==='done')];
+  else if(mode==='status') g=ST.map(s=>mk(s,s,SG[s],SC[s],i=>i.s===s));
+  else{const k=mode==='project'?'p':'a';[...new Set(l.map(i=>i[k]))].sort().forEach(v=>g.push(mk(v,v,'▪','acc',i=>i[k]===v)));}
+  return g.filter(x=>x.items.length);
+}
+const defColl=g=>(g.mode==='intent'&&(g.key==='later'||g.key==='done'))||(g.mode==='status'&&['Backlog','Done','Canceled'].includes(g.key));
+const isColl=g=>{const k=g.mode+':'+g.key;return k in S.coll?S.coll[k]:defColl(g);};
+
+function rows(){
+  if(S.o==='S4'){const gs=groupsOf(S.gm.S4,list());S.gi=Math.max(0,Math.min(S.gi,gs.length-1));return gs.length?gs[S.gi].items.map(i=>({i})):[];}
+  const r=[];groupsOf(S.gm[S.o],list()).forEach(g=>{const c=isColl(g);r.push({h:1,g,c});if(!c)g.items.forEach(i=>r.push({i}));});return r;
+}
+function firstItem(r){const k=r.findIndex(x=>x.i);return k<0?0:k;}
+function clampCursor(){const r=rows();S.c=Math.max(0,Math.min(S.c,r.length-1));}
+function reset(){S.c=firstItem(rows());S.gi=0;}
+function sel(){const r=rows();return r[S.c]&&r[S.c].i?r[S.c].i:null;}
+
+function pane(title,cls,inner,focused,key){return `<div class="pane ${cls} ${focused?'focus':''}" data-k="${key}"><span class="t">${title}</span>${inner}</div>`;}
+function cfg(lc,mode){return {proj:lc>=100&&mode!=='project',tag:lc>=85,asg:!S.mine&&mode!=='assignee'&&lc>=70};}
+function irow(i,isSel,c){
+  const t=['9ch','1ch','1fr'];
+  const cells=[`<span class="dim">${isSel?'▸':' '}ISS-${i.id}</span>`,`<span class="${SC[i.s]}">${SG[i.s]}</span>`,`<span>${esc(i.t)}</span>`];
+  if(c.proj){t.push('19ch');cells.push(`<span class="dim">${esc(i.p)}</span>`);}
+  if(c.tag){t.push('9ch');cells.push(`<span class="dim">${i.tag}</span>`);}
+  t.push('7ch');cells.push(`<span class="${PC[i.pr]}">${i.pr}</span>`);
+  if(c.asg){t.push('6ch');cells.push(`<span class="acc">@${i.a}</span>`);}
+  return `<div class="irow ${isSel?'sel':''}" style="grid-template-columns:${t.join(' ')}">${cells.join('')}</div>`;
+}
+function listInner(lc,mode){
+  const r=rows(),c=cfg(lc,mode);
+  return r.map((x,k)=>{const s=k===S.c;
+    if(x.h) return `<div class="grp ${s?'sel':''}">${x.c?'▶':'▼'} <span class="${x.g.cls}">${x.g.glyph}</span> ${esc(x.g.label)} (${x.g.items.length})${x.c?' …':''}</div>`;
+    return irow(x.i,s,c);}).join('')||'<div class="dim" style="padding:4px">nothing assigned to you in this sprint</div>';
+}
+function detail(i){
+  if(!i){const x=rows()[S.c];return `<div class="props dim">${x&&x.g?esc(x.g.label)+': '+x.g.items.length+' issues (enter to expand/collapse)':'—'}</div>`;}
+  return `<div class="props"><span class="dim">ISS-${i.id}</span> · <span class="${SC[i.s]}">${SG[i.s]} ${i.s}</span> · ${i.tag} · <span class="${PC[i.pr]}">${i.pr}</span> · <span class="acc">@${i.a}</span><br><span class="dim">${esc(i.p)} › ${i.ph} › ${esc(i.ms)}</span></div><div class="hr"></div>`+
+  `<div class="md"><b>## Goal</b>\n${esc(i.t)} so the flow works end to end.\n\n<b>## Notes</b>\n- see milestone <span class="acc">${esc(i.ms)}</span>\n- state + PKCE verified before exchange\n- <span class="dim">follow-ups tracked separately</span>\n\n<b>## Done when</b>\n- [ ] happy path works against dev\n- [ ] error redirects show a message</div>`;
+}
+function sprintPicker(){
+  const P=[['SPRINT-4','Dec 8–21','4/16','●'],['SPRINT-3','Nov 24–Dec 7','21/21','✓'],['SPRINT-5','Dec 22–Jan 4','0/0','']];
+  return `<div class="picker"><div class="dim">╭ Sprint ───────────────────╮</div><div class="row">&gt; <span class="dim">type to filter…</span></div>${P.map((p,k)=>`<div class="row ${k===0?'sel':''}">${k===0?'▸':' '} ${esc(p[0].padEnd(10))}${esc(p[1].padEnd(15))}<span class="dim">${p[2]}</span> ${p[3]}</div>`).join('')}<div class="dim">enter commit · esc cancel</div></div>`;
+}
+
+function render(){
+  const cols=+$('cols').value;$('colsv').textContent=cols;$('wrap').style.width=(cols+2)+'ch';
+  $('mbtn').textContent=S.mine?'showing: mine (m)':'showing: everyone (m)';
+  $('tabs').innerHTML=Object.keys(OPTS).map(k=>`<button class="${k===S.o?'on':''}" data-o="${k}">${OPTS[k].name}</button>`).join('');
+  clampCursor();
+  const mode=S.gm[S.o], tot=ALL.length, cl=ALL.filter(closed).length, mine=ALL.filter(i=>i.a===ME), mcl=mine.filter(closed).length;
+  $('crumb').textContent=` Sprint › SPRINT-4 · Dec 8–21 · day 7/14 · ${cl}/${tot} closed${S.mine?` (you ${mcl}/${mine.length})`:''} · ${S.mine?'mine':'everyone'} · by ${mode}`;
+  $('goal').textContent=' goal: Ship Keycloak SSO to staging and get the multi-arch image build green.';
+  let html='',cs='1fr',rs='1fr',modal=false;
+  const f=S.f;
+  if(S.o==='S1'){
+    html=pane('Issues','',listInner(cols,mode),f==='list','list');modal=f==='dialog';
+  }else if(S.o==='S2'){
+    cs='1.5fr 1fr';
+    html=pane('Issues','',listInner(cols*.6,mode),f==='list','list')+pane(sel()?'ISS-'+sel().id+' · '+esc(sel().t):'Details','',detail(sel()),f==='detail','detail');
+  }else if(S.o==='S3'){
+    rs='auto 1fr';
+    const i=sel();
+    const card=i?`<div class="props"><b>${esc(i.t)}</b>  <span class="dim">ISS-${i.id}</span><br><span class="${SC[i.s]}">${SG[i.s]} ${i.s}</span> · ${i.tag} · <span class="${PC[i.pr]}">${i.pr}</span> · <span class="acc">@${i.a}</span> · <span class="dim">${esc(i.p)} › ${i.ph} › ${esc(i.ms)}</span></div><div class="hr"></div><div class="md dim">## Goal — ${esc(i.t)} so the flow works end to end.\n- state + PKCE verified before exchange   (l to read the page)</div>`:`<div class="props dim">select an issue</div>`;
+    html=pane('Selected','',card,false,'card')+pane('Queue','',listInner(cols,mode),f==='list','list');modal=f==='dialog';
+    $('term').style.gridTemplateRows='auto 1fr';
+  }else if(S.o==='S4'){
+    cs='.55fr 1.5fr';
+    const gs=groupsOf(S.gm.S4,list());
+    const left=gs.map((g,k)=>{const c=g.items.filter(closed).length;return `<div class="irow ${k===S.gi?'sel':''}" style="grid-template-columns:1fr auto auto"><span>${k===S.gi?'▸':' '} ${esc(g.label)}</span><span class="acc">${bar(c,g.items.length)}</span><span class="dim">${c}/${g.items.length}</span></div>`;}).join('');
+    html=pane('By '+S.gm.S4,'',left,f==='groups','groups')+pane(gs[S.gi]?esc(gs[S.gi].label):'Issues','',listInner(cols*.62,S.gm.S4),f==='issues','issues');modal=f==='dialog';
+  }
+  const t=$('term');t.style.gridTemplateColumns=cs;if(S.o!=='S3')t.style.gridTemplateRows=rs;
+  t.classList.toggle('dimbg',modal);
+  const i=sel();
+  t.innerHTML=html+(modal&&i?`<div class="modal">${pane('ISS-'+i.id+' · '+esc(i.t),'',detail(i),true,'dialog')}</div>`:'')+(S.pp?sprintPicker():'');
+  const H={list:'j/k move · l open · enter expand/collapse group · m mine/everyone · g grouping · o open in Plan · space sprint · ctrl+e edit',detail:'j/k scroll · h back · ctrl+e edit in $EDITOR',dialog:'j/k scroll · h/esc close · o open in Plan · ctrl+e edit in $EDITOR',groups:'j/k group · l issues · g axis · m mine/everyone',issues:'j/k move · l open · h groups · o open in Plan'};
+  $('help').textContent=' '+(S.toast||(S.pp?'type to filter · enter commit · esc cancel':H[f]));
+  const O=OPTS[S.o];
+  $('notes').innerHTML=`<h3>${O.name}</h3><ul>${O.pros.map(p=>`<li class="pro">+ ${p}</li>`).join('')}${O.cons.map(c=>`<li class="con">− ${c}</li>`).join('')}</ul>`;
+}
+function startFocus(){S.f=S.o==='S4'?'groups':'list';}
+function open(){
+  const r=rows(),x=r[S.c];
+  if(S.o==='S4'){ if(S.f==='groups'){S.f='issues';S.c=0;} else if(S.f==='issues'&&x&&x.i) S.f='dialog'; return;}
+  if(x&&x.h){S.coll[x.g.mode+':'+x.g.key]=!x.c;return;}
+  if(x&&x.i) S.f=S.o==='S2'?'detail':'dialog';
+}
+function back(){
+  if(S.f==='dialog') S.f=S.o==='S4'?'issues':'list';
+  else if(S.f==='detail') S.f='list';
+  else if(S.f==='issues') S.f='groups';
+}
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  const k=e.key; S.toast='';
+  if(k===' '){e.preventDefault();S.pp=!S.pp;render();return;}
+  if(k==='Escape'){if(S.pp)S.pp=false;else back();render();return;}
+  if(S.pp) return;
+  if(k==='l'||k==='Enter') open();
+  else if(k==='h') back();
+  else if(k==='j'||k==='k'){
+    const d=k==='j'?1:-1;
+    if(S.o==='S4'&&S.f==='groups'){const n=groupsOf(S.gm.S4,list()).length;S.gi=Math.max(0,Math.min(n-1,S.gi+d));S.c=0;}
+    else if(S.f==='list'||S.f==='issues'){S.c=Math.max(0,Math.min(rows().length-1,S.c+d));}
+  }
+  else if(k==='m'){S.mine=!S.mine;reset();startFocus();}
+  else if(k==='g'){const c=GM.indexOf(S.gm[S.o]);S.gm[S.o]=GM[(c+1)%GM.length];reset();}
+  else if(k==='o'){const i=sel();if(i)S.toast=`→ would switch to Plan: ${i.p} › ${i.ph} › ${i.ms}, cursor on ISS-${i.id}`;}
+  else return;
+  render();
+});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.o=b.dataset.o;reset();startFocus();render();}});
+$('mbtn').addEventListener('click',()=>{S.mine=!S.mine;reset();startFocus();render();});
+$('term').addEventListener('click',e=>{const p=e.target.closest('.pane');if(p&&p.dataset.k&&['list','detail','groups','issues'].includes(p.dataset.k)){S.f=p.dataset.k;render();}});
+$('cols').addEventListener('input',render);
+reset();render();
+</script>
+</body>
+</html>
